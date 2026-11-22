@@ -49,7 +49,7 @@ function Destaques() {
 
   return (
     <section className="destaques">
-      <h3>Destaques da Semana</h3>
+      <h3>Ofertas da Semana</h3>
 
       <div className="cards">
         {destaques.map((item) => (

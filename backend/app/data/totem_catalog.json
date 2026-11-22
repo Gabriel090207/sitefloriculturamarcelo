@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "currency": "BRL",
+  "categories": [
+    "Buquês",
+    "CoroasdeRosas",
+    "CoroasdeCampo"
+  ],
+  "products": [
+    {
+      "id": 1,
+      "name": "Buquê Mar de Rosas",
+      "category": "Buquês",
+      "price": "R$ 259,99",
+      "price_cents": 25999
+    },
+    {
+      "id": 2,
+      "name": "Buquê Amor Primaveril ",
+      "category": "Buquês",
+      "price": "R$ 149,99",
+      "price_cents": 14999
+    },
+    {
+      "id": 3,
+      "name": "Buquê Flores de Abril ",
+      "category": "Buquês",
+      "price": "R$ 239,99",
+      "price_cents": 23999
+    },
+    {
+      "id": 4,
+      "name": "Buquê Juras de Amor",
+      "category": "Buquês",
+      "price": "R$ 279,99",
+      "price_cents": 27999
+    },
+    {
+      "id": 5,
+      "name": "Buquê Sempre ao seu lado ",
+      "category": "Buquês",
+      "price": "R$ 149,99",
+      "price_cents": 14999
+    },
+    {
+      "id": 6,
+      "name": "Buquê Céu de Verão ",
+      "category": "Buquês",
+      "price": "R$ 139,90",
+      "price_cents": 13990
+    },
+    {
+      "id": 7,
+      "name": "Buquê Paixão Dourada",
+      "category": "Buquês",
+      "price": "R$ 179,99",
+      "price_cents": 17999
+    },
+    {
+      "id": 8,
+      "name": "Buquê Para Sempre ",
+      "category": "Buquês",
+      "price": "R$ 169,99",
+      "price_cents": 16999
+    },
+    {
+      "id": 9,
+      "name": "Buquê Eterna Saudade ",
+      "category": "Buquês",
+      "price": "R$ 199,99",
+      "price_cents": 19999
+    },
+    {
+      "id": 10,
+      "name": "Buquê Flores Para Você",
+      "category": "Buquês",
+      "price": "R$ 199,99",
+      "price_cents": 19999
+    },
+    {
+      "id": 11,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 12,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 13,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 14,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 15,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 16,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 17,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 18,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 19,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 20,
+      "name": "Coroa de Rosas",
+      "category": "CoroasdeRosas",
+      "price": "R$ 450,00",
+      "price_cents": 45000
+    },
+    {
+      "id": 21,
+      "name": "Coroa de Flores do Campo",
+      "category": "CoroasdeCampo",
+      "price": "R$ 400,00",
+      "price_cents": 40000
+    },
+    {
+      "id": 22,
+      "name": "Coroa de Flores do Campo",
+      "category": "CoroasdeCampo",
+      "price": "R$ 400,00",
+      "price_cents": 40000
+    },
+    {
+      "id": 24,
+      "name": "Coroa de Flores do Campo",
+      "category": "CoroasdeCampo",
+      "price": "R$ 400,00",
+      "price_cents": 40000
+    },
+    {
+      "id": 25,
+      "name": "Coroa de Flores do Campo",
+      "category": "CoroasdeCampo",
+      "price": "R$ 400,00",
+      "price_cents": 40000
+    },
+    {
+      "id": 27,
+      "name": "Coroa de Flores do Campo",
+      "category": "CoroasdeCampo",
+      "price": "R$ 400,00",
+      "price_cents": 40000
+    },
+    {
+      "id": 29,
+      "name": "Coroa de Flores do Campo",
+      "category": "CoroasdeCampo",
+      "price": "R$ 400,00",
+      "price_cents": 40000
+    },
+    {
+      "id": 30,
+      "name": "Coroa de Flores do Campo",
+      "category": "CoroasdeCampo",
+      "price": "R$ 400,00",
+      "price_cents": 40000
+    },
+    {
+      "id": 45,
+      "name": "Felizes Para sempre",
+      "category": "Buquês",
+      "price": "R$ 1,00",
+      "price_cents": 100
+    },
+    {
+      "id": 46,
+      "name": "Quatro Estações",
+      "category": "Buquês",
+      "price": "R$ 119,99",
+      "price_cents": 11999
+    },
+    {
+      "id": 47,
+      "name": "Três Corações",
+      "category": "Buquês",
+      "price": "R$ 99,99",
+      "price_cents": 9999
+    },
+    {
+      "id": 48,
+      "name": "Minha Paixão",
+      "category": "Buquês",
+      "price": "R$ 159,99",
+      "price_cents": 15999
+    },
+    {
+      "id": 49,
+      "name": "Eterno Amor",
+      "category": "Buquês",
+      "price": "R$ 239,99",
+      "price_cents": 23999
+    }
+  ],
+  "version": "sha256:205ce057ab12a40412d13034a8f8f685365a85587f37bd85f02fdc6b06897f7f"
+}

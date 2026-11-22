@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState,} from 'react'
 import './CartDrawer.css'
 import { db } from '../firebase/firebase'
 import { doc, updateDoc, increment } from 'firebase/firestore'
-import { registerSale } from '../firebase/updateSales'
 import { api } from '../services/api'
 
 
@@ -292,7 +291,7 @@ const serviceHours = 'Atendimento 24 Horas'
 
 
 
-const [confirmedOrder, setConfirmedOrder] = useState(null)
+const [, setConfirmedOrder] = useState(null)
 
 
 
@@ -429,15 +428,15 @@ const [cardBrand, setCardBrand] = useState('')
 const [cardProcessing, setCardProcessing] = useState(false)
 const [cardPaymentId, setCardPaymentId] = useState(null)
 const [cardPaymentStatus, setCardPaymentStatus] = useState(null)
+const [cardConfirmationTimedOut, setCardConfirmationTimedOut] = useState(false)
 const cardProcessingRef = useRef(false)
 const cardOrderSnapshotRef = useRef(null)
 const cardPaymentModeRef = useRef(null)
+const cardConfirmationDeadlineRef = useRef(null)
 
 const [showCustomerModal, setShowCustomerModal] = useState(false)
 
 
-const [showPhraseModal, setShowPhraseModal] = useState(false)
-const [phrase, setPhrase] = useState('')
 
 const [pixData, setPixData] = useState(null)
 const [pixLoading, setPixLoading] = useState(false)
@@ -528,8 +527,6 @@ const resetCheckoutState = () => {
   resetCustomerForm()
   setConfirmedOrder(null)
   setShowCustomerModal(false)
-  setShowPhraseModal(false)
-  setPhrase('')
   setShowDeliveryModal(false)
   setDeliveryPeriod(null)
   setDeliveryFee(0)
@@ -662,6 +659,10 @@ useEffect(() => {
 
   setPixConfirmationTimedOut(false)
 
+  const deadlineTimeoutId = window.setTimeout(() => {
+    setPixConfirmationTimedOut(true)
+  }, pollingDeadline - Date.now())
+
   const checkPaymentStatus = async () => {
     if (cancelled) return
 
@@ -696,13 +697,14 @@ useEffect(() => {
       }
 
       if (paymentStatus === 'rejected' || paymentStatus === 'cancelled') {
+        window.clearTimeout(deadlineTimeoutId)
         return
       }
     } catch {
       if (cancelled) return
     }
 
-    if (!cancelled) {
+    if (!cancelled && Date.now() + 5000 < pollingDeadline) {
       timeoutId = window.setTimeout(checkPaymentStatus, 5000)
     }
   }
@@ -711,6 +713,8 @@ useEffect(() => {
 
   return () => {
     cancelled = true
+
+    window.clearTimeout(deadlineTimeoutId)
 
     if (timeoutId) {
       window.clearTimeout(timeoutId)
@@ -722,14 +726,26 @@ useEffect(() => {
 
 
 useEffect(() => {
+  const deadline = cardConfirmationDeadlineRef.current
+  if (!cardProcessing || deadline === null) return
+
+  const deadlineTimeoutId = window.setTimeout(() => {
+    setCardConfirmationTimedOut(true)
+  }, Math.max(0, deadline - Date.now()))
+
+  return () => window.clearTimeout(deadlineTimeoutId)
+}, [cardProcessing])
+
+useEffect(() => {
   if (!cardPaymentId) return
 
   let cancelled = false
   let timeoutId = null
   let requestController = null
+  const pollingDeadline = cardConfirmationDeadlineRef.current
 
   const checkCardPaymentStatus = async () => {
-    if (cancelled) return
+    if (cancelled || Date.now() >= pollingDeadline) return
 
     requestController = new AbortController()
 
@@ -773,7 +789,7 @@ useEffect(() => {
       if (cancelled) return
     }
 
-    if (!cancelled) {
+    if (!cancelled && Date.now() + 5000 < pollingDeadline) {
       timeoutId = window.setTimeout(checkCardPaymentStatus, 5000)
     }
   }
@@ -790,128 +806,6 @@ useEffect(() => {
     requestController?.abort()
   }
 }, [cardPaymentId, resetPaymentState])
-
-
-const handleCheckoutWhatsApp = async (customPhrase = '') => {
-
-  const phoneNumber = '5592995131313'
-
-  let message = `Olá! Gostaria de fazer um pedido.\n\n`
-  message += `Pedido via site – Valle das Flores\n\n`
-
-  cartItems.forEach((item) => {
-    message += `• ${item.name}\n`
-    message += `  Quantidade: ${item.quantity}\n`
-    message += `  Valor: ${item.price}\n`
-    message += `  Foto: ${window.location.origin}${item.image}\n\n`
-  })
-
-  if (customPhrase) {
-    message += `Mensagem para a homenagem:\n`
-    message += `"${customPhrase}"\n\n`
-  }
-
-  message += `Cliente: ${customerData.name}\n`
-message += `Telefone: ${customerData.phone}\n`
-message += `Data desejada: ${customerData.date}\n`
-if (deliveryPeriod === 'retiradanaloja') {
-  message += `Retirada na loja\n\n`
-} else {
-  message += `Endereço:\n`
-  message += `${customerData.street}, ${customerData.number}\n`
-  message += `${customerData.neighborhood} - CEP ${customerData.cep}\n\n`
-}
-
-
-if (deliveryPeriod) {
-  message += `Período de entrega: ${deliveryPeriod}\n`
-}
-
-if (deliveryFee > 0) {
-  message += `Frete: R$ ${deliveryFee.toFixed(2).replace('.', ',')}\n`
-}
-
-message += `\n`
-
-
-  message += `Total do pedido: R$ ${finalTotal.toFixed(2)
-    .replace('.', ',')}\n\n`
-
-  message += `Aguardo orientações para finalizar.\nObrigado(a)!`
-
-  const encodedMessage = encodeURIComponent(message)
-  const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodedMessage}`
-
-  
-
-
-// abre o WhatsApp IMEDIATAMENTE (necessário para mobile)
-window.location.href = whatsappUrl
-
-// registra a venda em segundo plano
-registerSale(cartItems)
-  .catch((err) => {
-    console.error('Erro ao registrar venda:', err)
-  })
-  .finally(() => {
-    clearCart()
-    resetCheckoutState()
-    onClose()
-  })
-
-
-}
-
-
-const handleCheckoutWhatsAppConfirmed = () => {
-  if (!confirmedOrder) return
-
-  const {
-    cartItems,
-    customerData,
-    deliveryPeriod,
-    deliveryFee,
-    finalTotal
-  } = confirmedOrder
-
-  let message = `Olá! Gostaria de fazer um pedido.\n\n`
-  message += `Pedido via site – Valle das Flores\n\n`
-
-  cartItems.forEach((item) => {
-    message += `• ${item.name}\n`
-    message += `Quantidade: ${item.quantity}\n`
-    message += `Valor: ${item.price}\n\n`
-  })
-
-  message += `Cliente: ${customerData.name}\n`
-  message += `Telefone: ${customerData.phone}\n`
-  message += `Data desejada: ${customerData.date}\n`
-
-  if (deliveryPeriod === 'retiradanaloja') {
-    message += `Retirada na loja\n\n`
-  } else {
-    message += `Endereço:\n`
-    message += `${customerData.street}, ${customerData.number}\n`
-    message += `${customerData.neighborhood} - CEP ${customerData.cep}\n\n`
-  }
-
-  message += `Período de entrega: ${deliveryPeriod}\n`
-
-  if (deliveryFee > 0) {
-    message += `Frete: R$ ${deliveryFee.toFixed(2).replace('.', ',')}\n`
-  }
-
-  message += `\nTotal do pedido: R$ ${finalTotal.toFixed(2).replace('.', ',')}\n\n`
-  message += `Obrigado(a)!`
-
-  const encoded = encodeURIComponent(message)
-  window.location.href = `https://wa.me/5592995131313?text=${encoded}`
-
-  // ✅ AGORA SIM limpa tudo
-  clearCart()
-  resetCheckoutState()
-  onClose()
-}
 
 
 const gerarPix = async () => {
@@ -1058,43 +952,6 @@ const gerarPix = async () => {
 
 
       </aside>
-
-     {showPhraseModal && (
-  <div className="phrase-overlay">
-    <div className="phrase-card">
-      <h4>Mensagem de Homenagem</h4>
-
-      <p className="phrase-subtitle">
-        Se desejar, escreva uma frase para acompanhar a coroa.
-      </p>
-
-      <textarea
-        placeholder="Ex: Com carinho e saudades eternas..."
-        value={phrase}
-        onChange={(e) => setPhrase(e.target.value)}
-      />
-
-      <div className="phrase-actions">
-        <button
-          className="phrase-cancel"
-          onClick={() => setShowPhraseModal(false)}
-        >
-          Agora não
-        </button>
-
-        <button
-          className="phrase-confirm"
-          onClick={() => {
-            setShowPhraseModal(false)
-            handleCheckoutWhatsApp(phrase)
-          }}
-        >
-          Confirmar mensagem
-        </button>
-      </div>
-    </div>
-  </div>
-)}
 
 {showPaymentModal && (
   <div className="phrase-overlay">
@@ -1262,24 +1119,48 @@ const gerarPix = async () => {
   </div>
 )}
 
-{paymentProcessingStage && (
+{paymentProcessingStage === 'pix-approved' && (
   <div className="delivery-overlay">
-    <div className="delivery-card pix-loading totem-processing-card">
-      <i className="fa-solid fa-spinner fa-spin"></i>
+    <div className="delivery-card pix-loading totem-processing-card" role="status" aria-atomic="true">
+      {!pixConfirmationTimedOut && (
+        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+      )}
+      <p>Pagamento reconhecido!</p>
+      <span>
+        {pixConfirmationTimedOut
+          ? 'A confirmação do registro do pedido está demorando. Procure o atendimento da floricultura para verificar a situação.'
+          : 'Estamos confirmando o registro do seu pedido.'}
+      </span>
+      <span>Não faça um novo pagamento enquanto o pedido estiver sendo verificado.</span>
+    </div>
+  </div>
+)}
+
+{paymentProcessingStage && paymentProcessingStage !== 'pix-approved' && (
+  <div className="delivery-overlay">
+    <div className="delivery-card pix-loading totem-processing-card" role="status" aria-atomic="true">
+      {!cardConfirmationTimedOut && (
+        <i className="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+      )}
 
       <p>
-        {paymentProcessingStage === 'pix-approved'
+        {paymentProcessingStage === 'card-approved'
           ? 'Pagamento reconhecido!'
-          : paymentProcessingStage === 'card-approved'
-            ? 'Pagamento aprovado!'
+          : cardConfirmationTimedOut
+            ? 'Pagamento ainda em verificação'
             : 'Processando pagamento...'}
       </p>
 
       <span>
-        {paymentProcessingStage === 'card-processing'
-          ? 'Por favor, aguarde. Não feche esta tela.'
-          : 'Estamos finalizando seu pedido...'}
+        {cardConfirmationTimedOut
+          ? 'Procure o atendimento da floricultura para verificar a situação do pedido.'
+          : paymentProcessingStage === 'card-approved'
+            ? 'Estamos confirmando o registro do seu pedido.'
+            : 'Por favor, aguarde. Não feche esta tela.'}
       </span>
+      {cardConfirmationTimedOut && (
+        <span>Não faça um novo pagamento enquanto a situação estiver sendo verificada.</span>
+      )}
     </div>
   </div>
 )}
@@ -1409,6 +1290,8 @@ const gerarPix = async () => {
     <option value="4">Salão 4</option>
     <option value="5">Salão 5</option>
     <option value="6">Salão 6</option>
+    <option value="Sala 1 - Planalto">Sala 1 - Planalto</option>
+    <option value="Sala 2 - Planalto">Sala 2 - Planalto</option>
   </select>
   {customerErrors.hall && (
     <span className="form-error" id="totem-customer-hall-error">
@@ -1457,32 +1340,6 @@ const gerarPix = async () => {
 
       <h4>Como deseja pagar?</h4>
 
-      {/* WHATSAPP */}
-    <div
-  className="payment-choice-card whatsapp"
-  onClick={() => {
-    setShowPaymentChoiceModal(false)
-    handleCheckoutWhatsApp()
-  }}
->
-  <div className="payment-left">
-    <i className="fa-brands fa-whatsapp"></i>
-
-    <div className="payment-text">
-      <strong>Pagamento via WhatsApp</strong>
-      <span>Falar com a floricultura</span>
-    </div>
-  </div>
-
-  <div className="payment-right">
-    <span className="payment-amount">
-      R$ {finalTotal.toFixed(2).replace('.', ',')}
-    </span>
-    <i className="fa-solid fa-chevron-right"></i>
-  </div>
-</div>
-
-
       {/* ONLINE */}
     <div
   className="payment-choice-card online"
@@ -1495,7 +1352,7 @@ const gerarPix = async () => {
     <i className="fa-solid fa-credit-card"></i>
 
     <div className="payment-text">
-      <strong>Pagamento online</strong>
+      <strong>Pagamento Online</strong>
       <span>Pix, crédito ou débito</span>
     </div>
   </div>
@@ -1726,6 +1583,8 @@ const gerarPix = async () => {
 
     cardPaymentModeRef.current = showCardFormModal
     cardProcessingRef.current = true
+    cardConfirmationDeadlineRef.current = Date.now() + 15 * 60 * 1000
+    setCardConfirmationTimedOut(false)
     setCardProcessing(true)
     setCardPaymentStatus(null)
     setShowCardFormModal(null)
@@ -1830,15 +1689,23 @@ const paymentMethod = paymentMethods.results[0]
       })
 
       // 4️⃣ enviar token pro backend
-      const response = await api.post('/pay/card', {
+      const response = await api.post('/pay/totem/card', {
   token,
 
+  items: cartItems.map(item => ({
+    id: String(item.id),
+    name: String(item.name),
+    quantity: Number(item.quantity),
+    price: parsePrice(item.price)
+  })),
   total: finalTotal,
 
   installments: Number(cardData.installments),
 
-  email: 'cliente@valledasflores.com',
-
+  customer_name: customerData.name,
+  customer_phone: customerData.phone,
+  hall: customerData.hall,
+  tribute: customerData.tribute || '',
   cpf: customerData.cpf.replace(/\D/g, ''),
 
   payment_method_id: paymentMethod.id,
@@ -1894,33 +1761,18 @@ const paymentMethod = paymentMethods.results[0]
 
       setCardPaymentId(String(paymentId))
     } catch (err) {
-  const backendData = err.response?.data
-  const backendResponse = backendData?.response
-
   console.error('[CARD_DIAGNOSTIC] Falha na requisição', {
-    http_status: err.response?.status,
-    sdk_http_status: backendData?.status,
-    response: backendResponse
-      ? {
-          id: backendResponse.id,
-          status: backendResponse.status,
-          status_detail: backendResponse.status_detail,
-          payment_method_id: backendResponse.payment_method_id,
-          payment_type_id: backendResponse.payment_type_id,
-          installments: backendResponse.installments,
-          error: backendResponse.error,
-          message: backendResponse.message,
-          cause: backendResponse.cause,
-          request_id: backendResponse.request_id
-        }
-      : null
+    http_status: err.response?.status
   })
 
   cardProcessingRef.current = false
   setCardProcessing(false)
   setCardPaymentStatus(null)
   setShowCardFormModal(cardPaymentModeRef.current)
-  alert('Erro ao processar pagamento')
+  const detail = err.response?.data?.detail
+  alert(err.response?.status === 422 && typeof detail === 'string'
+    ? detail
+    : 'Erro ao processar pagamento')
 }
   }}
 >

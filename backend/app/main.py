@@ -1,7 +1,10 @@
 import asyncio
+import json
+from decimal import Decimal
+from pathlib import Path
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Optional
 
 from dotenv import load_dotenv
@@ -16,9 +19,11 @@ from .services.mercado_pago import (
 )
 
 from .services.email_resend import (
+    TO_EMAIL,
     send_email,
     format_payment_email
 )
+from .services.totem_notifications import persist_totem_order, totem_notification_queue_enabled
 
 from .services.whatsapp_zapi import (
     send_whatsapp_message_to,
@@ -47,7 +52,7 @@ app.add_middleware(
         "http://localhost:5173",
         "http://localhost:3000",
         "https://vallesdasflores.netlify.app",
-        "https://sitefloriculturamarcelo.onrender.com",
+        "https://floriculturavalledasfloresbackend.onrender.com",
         "http://floriculturavalledasflores.com.br",
         "https://floriculturavalledasflores.com.br",
         "http://painel.floriculturavalledasflores.com.br",
@@ -90,16 +95,38 @@ class CheckoutRequest(BaseModel):
     customer_cep: str
     tribute: Optional[str] = None
 
-class TotemCheckoutRequest(BaseModel):
-    items: List[Item]
-    payment_method: str
-    total: float
+TOTEM_PIX_MAX_QUANTITY = 100
+TOTEM_CATALOG_PATH = Path(__file__).resolve().parent / "data" / "totem_catalog.json"
+TOTEM_PIX_DESCRIPTION = "Pedido Totem Valle das Flores"
+
+
+class TotemOrderItem(BaseModel):
+    id: str
+    name: str
+    quantity: int = Field(strict=True, ge=1, le=TOTEM_PIX_MAX_QUANTITY)
+    price: Decimal
+
+
+class TotemOrderRequest(BaseModel):
+    items: List[TotemOrderItem] = Field(min_length=1, max_length=TOTEM_PIX_MAX_QUANTITY)
+    total: Decimal
 
     customer_name: str
     customer_phone: str
     cpf: str
     hall: str
     tribute: Optional[str] = None
+
+
+class TotemCheckoutRequest(TotemOrderRequest):
+    payment_method: str
+
+
+class TotemCardRequest(TotemOrderRequest):
+    token: str = Field(min_length=1)
+    installments: int = Field(strict=True, ge=1)
+    payment_method_id: str = Field(min_length=1)
+    issuer_id: Optional[int] = None
 # =====================================================
 # CHECKOUT PIX
 # =====================================================
@@ -182,9 +209,6 @@ async def mercadopago_webhook(request: Request):
 
         print("✅ PAGAMENTO APROVADO — PROCESSANDO")
 
-        # 🔒 trava imediatamente
-        PROCESSED_PAYMENTS.add(payment_id)
-
         # ==========================
         # 🔥 FIRESTORE — SALVAR PEDIDO
         # ==========================
@@ -219,9 +243,49 @@ async def mercadopago_webhook(request: Request):
             "created_at": datetime.utcnow(),
         }
 
-        db.collection("orders").document(str(payment_id)).set(order_data)
+        origin = meta.get("order_origin")
+        is_totem_pix = payment.get("payment_method_id") == "pix" and (
+            origin == "totem"
+            or (origin is None and payment.get("description") == TOTEM_PIX_DESCRIPTION)
+        )
+        payment_type = payment.get("payment_type_id")
+        is_totem_card = origin == "totem" and payment_type in ("credit_card", "debit_card")
+        if origin == "totem" or is_totem_pix:
+            order_data["order_origin"] = "totem"
+        if is_totem_pix:
+            order_data["payment_method"] = "pix"
+        elif is_totem_card:
+            order_data["payment_method"] = payment_type
+
+        if is_totem_card:
+            order_data["items"] = [
+                {key: item[key] for key in ("id", "title", "quantity", "unit_price") if key in item}
+                for item in items
+            ]
+        if is_totem_pix or is_totem_card:
+            for field in ("hall", "tribute"):
+                value = meta.get(field)
+                if isinstance(value, str) and value.strip():
+                    order_data[field] = value
+
+        use_queue = False
+        if is_totem_pix or is_totem_card:
+            enqueue = origin == "totem"
+            use_queue = enqueue and totem_notification_queue_enabled()
+            created = persist_totem_order(
+                db, order_data, enqueue=enqueue, admin_email=TO_EMAIL, queue_enabled=use_queue
+            )
+            if not created:
+                PROCESSED_PAYMENTS.add(payment_id)
+                return {"ignored": True}
+        else:
+            db.collection("orders").document(str(payment_id)).set(order_data)
+        PROCESSED_PAYMENTS.add(payment_id)
 
         print("🔥 Pedido salvo no Firestore com sucesso")
+
+        if use_queue:
+            return {"received": True}
 
         # ==========================
         # 📧 EMAIL — FLORICULTURA
@@ -319,14 +383,57 @@ def get_payment_status(payment_id: str):
 
 
 
+def validate_totem_items(data: TotemOrderRequest, method: str) -> tuple[list[Item], int]:
+    try:
+        catalog = json.loads(TOTEM_CATALOG_PATH.read_text(encoding="utf-8"))
+        products = {str(product["id"]): product for product in catalog["products"]}
+        if (
+            catalog["schema_version"] != 1
+            or catalog["currency"] != "BRL"
+            or not products
+            or len(products) != len(catalog["products"])
+        ):
+            raise ValueError("Formato do catálogo inválido")
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(status_code=503, detail="Catálogo do totem indisponível.") from exc
+
+    if sum(item.quantity for item in data.items) > TOTEM_PIX_MAX_QUANTITY:
+        raise HTTPException(status_code=422, detail=f"O {method} do totem aceita até 100 unidades por pedido.")
+
+    validated_items = []
+    total_cents = 0
+    for item in data.items:
+        product = products.get(item.id)
+        if product is None:
+            raise HTTPException(status_code=422, detail="Produto indisponível no catálogo do totem.")
+
+        price_cents = product.get("price_cents")
+        name = product.get("name")
+        if type(price_cents) is not int or price_cents <= 0 or not isinstance(name, str) or not name.strip():
+            raise HTTPException(status_code=503, detail="Preço ou produto inválido no catálogo do totem.")
+        official_price = Decimal(price_cents).scaleb(-2)
+        if item.price != official_price:
+            raise HTTPException(status_code=422, detail="O preço unitário informado diverge do catálogo do totem.")
+
+        total_cents += price_cents * item.quantity
+        validated_items.append(Item(id=item.id, name=name, quantity=item.quantity, price=float(official_price)))
+
+    if data.total != Decimal(total_cents).scaleb(-2):
+        raise HTTPException(status_code=422, detail="O total informado diverge dos preços do catálogo do totem.")
+
+    return validated_items, total_cents
+
+
 @app.post("/checkout-totem")
 def checkout_totem(data: TotemCheckoutRequest):
     if data.payment_method == "pix":
+        items, total_cents = validate_totem_items(data, "PIX")
         pix = create_pix_payment(
-            amount=data.total,
-            description="Pedido Totem Valle das Flores",
-            items=data.items,
+            amount=total_cents / 100,
+            description=TOTEM_PIX_DESCRIPTION,
+            items=items,
             metadata={
+                "order_origin": "totem",
                 "customer_name": data.customer_name,
                 "customer_phone": data.customer_phone,
                 "cpf": data.cpf,
@@ -341,3 +448,32 @@ def checkout_totem(data: TotemCheckoutRequest):
         }
 
     return {"message": "Método de pagamento não implementado"}
+
+
+@app.post("/pay/totem/card")
+def pay_totem_card(data: TotemCardRequest):
+    phone = "".join(char for char in data.customer_phone if char.isascii() and char.isdigit())
+    if not data.customer_name.strip() or len(phone) != 11 or not data.hall.strip():
+        raise HTTPException(status_code=422, detail="Informe nome, telefone com DDD e salão.")
+
+    items, total_cents = validate_totem_items(data, "cartão")
+    try:
+        return create_card_payment(
+            token=data.token,
+            amount=total_cents / 100,
+            installments=data.installments,
+            email="cliente@valledasflores.com",
+            cpf=data.cpf,
+            payment_method_id=data.payment_method_id,
+            issuer_id=data.issuer_id,
+            items=items,
+            metadata={
+                "order_origin": "totem",
+                "customer_name": data.customer_name.strip(),
+                "customer_phone": phone,
+                "hall": data.hall,
+                "tribute": data.tribute or "",
+            },
+        )
+    except Exception:
+        raise HTTPException(status_code=502, detail="Não foi possível processar o cartão do totem.") from None

@@ -9,6 +9,26 @@ import { produtos } from '../data/produtos'
 import { useCart } from '../context/CartContext'
 import TotemCartDrawer from '../components/TotemCartDrawer'
 
+function getRoseQuantity(product) {
+  const quantities = new Set()
+
+  for (const field of [product.flowersQty, product.details, product.description]) {
+    if (typeof field !== 'string') continue
+
+    for (const match of field.matchAll(/\b(\d+)\s+rosas?\b/giu)) {
+      const prefix = field.slice(0, match.index)
+      // Não tratar decimais, valores com sinal ou limites de intervalos como quantidades exatas.
+      if (/[+.,\-–—/]\s*$|\d\s*(?:a|até)\s*$/iu.test(prefix)) return null
+
+      const quantity = Number(match[1])
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) return null
+      quantities.add(quantity)
+    }
+  }
+
+  return quantities.size === 1 ? quantities.values().next().value : null
+}
+
 function Totem() {
 
 const [categoriaAtiva, setCategoriaAtiva] = useState('Buquês')
@@ -19,7 +39,8 @@ const produtosFiltrados = produtos.filter(
 const {
   totalItems,
   addToCart,
-  clearCart
+  clearCart,
+  setToastSuspended
 } = useCart()
 
 const [isSessionStarted, setIsSessionStarted] = useState(false)
@@ -29,7 +50,19 @@ const sessionMessageTimeoutRef = useRef(null)
 
 const [cartOpen, setCartOpen] = useState(false)
 
+const handleCartOpenChange = (open) => {
+  setToastSuspended(open)
+  setCartOpen(open)
+}
+
+useEffect(() => {
+  return () => setToastSuspended(false)
+}, [setToastSuspended])
+
 const [produtoSelecionado, setProdutoSelecionado] = useState(null)
+const roseQuantity = produtoSelecionado?.category === 'Buquês'
+  ? getRoseQuantity(produtoSelecionado)
+  : null
 
 const [showScrollTop, setShowScrollTop] = useState(false)
 
@@ -54,7 +87,7 @@ useEffect(() => {
 }, [])
 
 const resetSessionView = () => {
-  setCartOpen(false)
+  handleCartOpenChange(false)
   setProdutoSelecionado(null)
   setCategoriaAtiva('Buquês')
   setShowScrollTop(false)
@@ -237,7 +270,7 @@ const handleSessionComplete = () => {
 
 <button
   className="totem-cart-button"
-  onClick={() => setCartOpen(true)}
+  onClick={() => handleCartOpenChange(true)}
 >
   <i className="fa-solid fa-cart-shopping"></i>
 
@@ -250,7 +283,7 @@ const handleSessionComplete = () => {
 
 <TotemCartDrawer
   open={cartOpen}
-  onClose={() => setCartOpen(false)}
+  onClose={() => handleCartOpenChange(false)}
   onPaymentActivityChange={setHasActivePayment}
   onSessionComplete={handleSessionComplete}
 />
@@ -276,22 +309,29 @@ const handleSessionComplete = () => {
       <h3>{produtoSelecionado.name}</h3>
 
       <p className="produto-detalhe-desc">
-        {produtoSelecionado.details}
+        {produtoSelecionado.category === 'CoroasdeRosas' ||
+        produtoSelecionado.category === 'CoroasdeCampo' ? (
+          <>
+            Acabamentos Mix
+            <br />
+            1,50 de Altura x 1,10 Largura
+          </>
+        ) : produtoSelecionado.category === 'Buquês' ? (
+          <>
+            Acabamentos mix
+            <br />
+            {roseQuantity !== null && (
+              <>
+                Quantidade de Rosas: {roseQuantity}
+                <br />
+              </>
+            )}
+            Embalagem + Laço
+          </>
+        ) : (
+          produtoSelecionado.details
+        )}
       </p>
-
-      <div className="produto-detalhe-info">
-
-        <div>
-          <strong>Quantidade de flores</strong>
-          <span>{produtoSelecionado.flowersQty}</span>
-        </div>
-
-        <div>
-          <strong>Tempo de produção</strong>
-          <span>{produtoSelecionado.productionTime}</span>
-        </div>
-
-      </div>
 
     </div>
   </div>

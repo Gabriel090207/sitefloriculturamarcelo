@@ -1,7 +1,9 @@
 import os
 from datetime import datetime, timezone
+from uuid import uuid4
 
 import mercadopago
+from mercadopago.config import RequestOptions
 
 
 # Diagnóstico temporário de configuração — remover após validar o ambiente.
@@ -86,6 +88,9 @@ def create_card_payment(
     cpf: str,
     payment_method_id: str,
     issuer_id: int | None,
+    *,
+    items: list | None = None,
+    metadata: dict | None = None,
 ):
     payment_data = {
         "transaction_amount": round(amount, 2),
@@ -105,6 +110,26 @@ def create_card_payment(
             }
         }
     }
+
+    if items is not None:
+        payment_data["additional_info"] = {
+            "items": [
+                {"id": item.id, "title": item.name, "quantity": item.quantity, "unit_price": item.price}
+                for item in items
+            ]
+        }
+        payment_data["metadata"] = metadata
+        options = RequestOptions(custom_headers={"X-Idempotency-Key": str(uuid4())})
+        payment_response = sdk.payment().create(payment_data, options)
+        response = payment_response.get("response")
+        response = response if isinstance(response, dict) else {}
+        return {
+            "response": {
+                key: response[key]
+                for key in ("id", "status", "status_detail")
+                if key in response
+            }
+        }
 
     payment_response = sdk.payment().create(payment_data)
     response_data = payment_response.get("response")

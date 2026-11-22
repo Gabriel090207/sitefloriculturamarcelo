@@ -20,7 +20,7 @@ function Header() {
   
         {/* Menu Desktop */}
         <nav className="nav">
-          <NavLink to="/" end>Home</NavLink>
+          <NavLink to="/" end>Início</NavLink>
           <NavLink to="/loja">Loja</NavLink>
           <NavLink to="/sobre">Sobre</NavLink>
           <NavLink to="/contato">Contato</NavLink>
@@ -53,7 +53,7 @@ function Header() {
         </button>
   
         <nav className="menu-nav">
-          <NavLink to="/" end onClick={() => setMenuOpen(false)}>Home</NavLink>
+          <NavLink to="/" end onClick={() => setMenuOpen(false)}>Início</NavLink>
           <NavLink to="/loja" onClick={() => setMenuOpen(false)}>Loja</NavLink>
           <NavLink to="/sobre" onClick={() => setMenuOpen(false)}>Sobre</NavLink>
           <NavLink to="/contato" onClick={() => setMenuOpen(false)}>Contato</NavLink>

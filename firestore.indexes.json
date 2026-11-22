@@ -1,0 +1,23 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "notification_tasks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "delivery_mode", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "next_attempt_at", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "notification_tasks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "delivery_mode", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" },
+        { "fieldPath": "lease_expires_at", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

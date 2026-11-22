@@ -3,6 +3,11 @@
   background: #fffdf9;
 }
 
+.totem-page .produto-detalhe-desc {
+  font-size: 18px;
+  line-height: 1.5;
+}
+
 .totem-start-screen {
   position: relative;
   width: 100%;
@@ -38,8 +43,8 @@
 }
 
 .totem-start-content {
-  width: min(88vw, 900px);
-  padding: 16px;
+  width: min(96vw, 1500px);
+  padding: 24px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -49,35 +54,22 @@
 }
 
 .totem-start-logo {
-  width: clamp(340px, 40vw, 500px);
-  max-width: 100%;
-  aspect-ratio: 1.55 / 1;
+  width: clamp( 760px, 86vw, 1500px);
+  max-width: none;
   height: auto;
-  margin-bottom: 14px;
-  object-fit: cover;
-  object-position: center;
+  margin-top: clamp(-270px, -18vw, -100px);
+  margin-bottom: clamp(-240px, -16vw, -85px);
+  object-fit: contain;
   display: block;
   flex-shrink: 0;
 }
 
-.totem-start-content h1 {
-  max-width: 680px;
-  margin: 0 0 10px;
-  color: var(--bege-claro);
-  font-family: 'Playfair Display', serif;
-  font-size: clamp(32px, 3.2vw, 46px);
-  font-weight: 700;
-  line-height: 1.12;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
-}
-
 .totem-start-content p {
-  max-width: 520px;
-  margin-bottom: 22px;
+  max-width: 720px;
+  margin-bottom: 26px;
   color: var(--bege-claro);
-  font-size: 15px;
-  font-weight: 400;
-  line-height: 1.5;
+  font-size: 20px;
+  line-height: 1.55;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
@@ -87,11 +79,9 @@
 }
 
 .totem-start-content .totem-start-button {
-  min-width: 240px;
-  min-height: 56px;
-  padding: 13px 34px;
+  min-width: 260px;
+  min-height: 64px;
   margin: 0;
-  font-size: 20px;
 }
 
 .totem-start-button:focus-visible,
@@ -151,23 +141,19 @@
 
 @media (max-width: 760px) {
   .totem-start-content {
-    width: 92vw;
-    padding: 14px;
+    width: 100%;
+    padding: 20px;
   }
 
   .totem-start-logo {
-    width: clamp(300px, 72vw, 420px);
-    margin-bottom: 12px;
+    width: min(120vw, 760px);
+    max-height: none;
+    margin-top: -110px;
+    margin-bottom: -90px;
   }
 
   .totem-start-content p {
-    max-width: 480px;
-    margin-bottom: 20px;
-    font-size: 14px;
-  }
-
-  .totem-start-content h1 {
-    font-size: clamp(30px, 7vw, 38px);
+    font-size: 18px;
   }
 
   .totem-session-actions {
@@ -322,3 +308,4 @@ box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
 .totem-scroll-top:hover {
   transform: translateY(-2px);
 }
+

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react'
 
 
 const CartContext = createContext()
@@ -20,6 +20,28 @@ const clearCart = () => {
 }
 
   const [showToast, setShowToast] = useState(false)
+  const [isToastSuspended, setIsToastSuspended] = useState(false)
+  const toastSuspendedRef = useRef(false)
+  const toastTimersRef = useRef(new Set())
+
+  const cancelToastTimers = useCallback(() => {
+    toastTimersRef.current.forEach(clearTimeout)
+    toastTimersRef.current.clear()
+  }, [])
+
+  const setToastSuspended = useCallback((suspended) => {
+    if (toastSuspendedRef.current === suspended) return
+
+    toastSuspendedRef.current = suspended
+    setIsToastSuspended(suspended)
+
+    if (suspended) {
+      cancelToastTimers()
+      setShowToast(false)
+    }
+  }, [cancelToastTimers])
+
+  useEffect(() => cancelToastTimers, [cancelToastTimers])
 
 
   const addToCart = (product) => {
@@ -37,13 +59,17 @@ const clearCart = () => {
     return [...prev, { ...product, quantity: 1 }]
   })
 
+  if (toastSuspendedRef.current) return
+
   // mostra o toast
   setShowToast(true)
 
   // esconde automaticamente
-  setTimeout(() => {
+  const timer = setTimeout(() => {
+    toastTimersRef.current.delete(timer)
     setShowToast(false)
   }, 2500)
+  toastTimersRef.current.add(timer)
 }
 
 
@@ -99,7 +125,9 @@ const decreaseQuantity = (id) => {
     clearCart,
     totalItems,
     totalPrice,
-    showToast
+    showToast,
+    isToastSuspended,
+    setToastSuspended
   }}
 >
 
