@@ -2,7 +2,7 @@ import asyncio
 import json
 from decimal import Decimal
 from pathlib import Path
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import BackgroundTasks, FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional
@@ -24,6 +24,7 @@ from .services.email_resend import (
     format_payment_email
 )
 from .services.totem_notifications import persist_totem_order, totem_notification_queue_enabled
+from .services.totem_direct_notifications import plan_totem_notifications, send_totem_notifications
 
 from .services.whatsapp_zapi import (
     send_whatsapp_message_to,
@@ -184,7 +185,7 @@ from app.services.firebase import get_firestore
 
 
 @app.post("/webhook/mercadopago")
-async def mercadopago_webhook(request: Request):
+async def mercadopago_webhook(request: Request, background_tasks: BackgroundTasks):
     qp = dict(request.query_params)
 
     payment_id = qp.get("data.id")
@@ -269,11 +270,14 @@ async def mercadopago_webhook(request: Request):
                     order_data[field] = value
 
         use_queue = False
+        direct_attempts = None
         if is_totem_pix or is_totem_card:
-            enqueue = origin == "totem"
-            use_queue = enqueue and totem_notification_queue_enabled()
+            use_queue = origin == "totem" and totem_notification_queue_enabled()
+            if not use_queue:
+                direct_attempts = plan_totem_notifications(order_data, TO_EMAIL)
             created = persist_totem_order(
-                db, order_data, enqueue=enqueue, admin_email=TO_EMAIL, queue_enabled=use_queue
+                db, order_data, enqueue=use_queue, admin_email=TO_EMAIL,
+                queue_enabled=use_queue, direct_attempts=direct_attempts,
             )
             if not created:
                 PROCESSED_PAYMENTS.add(payment_id)
@@ -285,6 +289,9 @@ async def mercadopago_webhook(request: Request):
         print("🔥 Pedido salvo no Firestore com sucesso")
 
         if use_queue:
+            return {"received": True}
+        if direct_attempts is not None:
+            background_tasks.add_task(send_totem_notifications, db, order_data, direct_attempts)
             return {"received": True}
 
         # ==========================

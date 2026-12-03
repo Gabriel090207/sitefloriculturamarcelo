@@ -65,13 +65,16 @@ def _notification_tasks(order: dict, admin_email: str | None) -> dict[str, dict]
 
 
 def persist_totem_order(
-    db, order: dict, *, enqueue: bool, admin_email: str | None, queue_enabled: bool = False
+    db, order: dict, *, enqueue: bool, admin_email: str | None, queue_enabled: bool = False,
+    direct_attempts: dict[str, dict] | None = None,
 ) -> bool:
     order_ref = db.collection("orders").document(order["payment_id"])
+    if direct_attempts is not None and enqueue:
+        raise ValueError("Modos de notificação incompatíveis.")
     tasks = _notification_tasks(order, admin_email) if enqueue else {}
     task_collection = db.collection("notification_tasks")
 
-    if enqueue:
+    if enqueue or direct_attempts is not None:
         mode = QUEUE_DELIVERY_MODE if queue_enabled else LEGACY_DELIVERY_MODE
         order = {**order, "notification_delivery_mode": mode}
         if queue_enabled:
@@ -86,6 +89,8 @@ def persist_totem_order(
         transaction.create(order_ref, order)
         for task_id, task in tasks.items():
             transaction.create(task_collection.document(task_id), task)
+        for name, attempt in (direct_attempts or {}).items():
+            transaction.create(order_ref.collection("notification_attempts").document(name), attempt)
         return True
 
     return create_order(db.transaction())
