@@ -274,6 +274,73 @@ const mp = new window.MercadoPago(
 
 
 
+const manausTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'America/Manaus',
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+})
+
+function getSuccessContact(now) {
+  const { hour, minute, second } = Object.fromEntries(
+    manausTime.formatToParts(now).map(({ type, value }) => [type, Number(value)])
+  )
+  const daytime = hour >= 8 && hour < 21
+  const nextHour = daytime ? 21 : hour < 8 ? 8 : 32
+  return {
+    phone: daytime ? '5592995091515' : '5592995131313',
+    delay: ((nextHour - hour) * 3600 - minute * 60 - second) * 1000 - now.getUTCMilliseconds(),
+  }
+}
+
+function SuccessWhatsAppContact() {
+  const [phone, setPhone] = useState(() => getSuccessContact(new Date()).phone)
+
+  useEffect(() => {
+    let timer
+    const update = () => {
+      window.clearTimeout(timer)
+      const { phone, delay } = getSuccessContact(new Date())
+      setPhone(phone)
+      timer = window.setTimeout(update, delay)
+    }
+
+    update()
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
+
+  const displayPhone = `(${phone.slice(2, 4)}) ${phone.slice(4, 9)}-${phone.slice(9)}`
+  const whatsappUrl = `https://wa.me/${phone}`
+  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(whatsappUrl)}`
+
+  return (
+    <div className="success-whatsapp-card">
+      <img
+        key={phone}
+        src={qrCodeUrl}
+        alt={`QR Code para abrir o WhatsApp ${displayPhone}`}
+        className="success-whatsapp-qr-code"
+      />
+
+      <p className="success-qr-instruction">
+        Escaneie o QR Code com seu celular para abrir o WhatsApp da floricultura.
+      </p>
+
+      <div className="success-contact-details">
+        <span aria-live="polite">
+          Se não souber usar o QR Code, utilize o número <strong>{displayPhone}</strong>.
+        </span>
+        <strong>Atendimento 24 Horas</strong>
+      </div>
+    </div>
+  )
+}
+
 function CartDrawer({
   open,
   onClose,
@@ -281,12 +348,6 @@ function CartDrawer({
   onSessionComplete
 }) {
 
-
-const whatsappPhone = '5592995131313'
-const whatsappDisplayPhone = '(92) 99513-1313'
-const whatsappUrl = `https://wa.me/${whatsappPhone}`
-const whatsappQrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(whatsappUrl)}`
-const serviceHours = 'Atendimento 24 Horas'
 
 
 
@@ -1747,24 +1808,7 @@ const paymentMethod = paymentMethods.results[0]
         A floricultura entrará em contato pelo WhatsApp para confirmar os detalhes do pedido.
       </p>
 
-      <div className="success-whatsapp-card">
-        <img
-          src={whatsappQrCodeUrl}
-          alt="QR Code para abrir o WhatsApp da floricultura"
-          className="success-whatsapp-qr-code"
-        />
-
-        <p className="success-qr-instruction">
-          Escaneie o QR Code com seu celular para abrir o WhatsApp da floricultura.
-        </p>
-
-        <div className="success-contact-details">
-          <span>
-            Se não souber usar o QR Code, utilize o número <strong>{whatsappDisplayPhone}</strong>.
-          </span>
-          <strong>{serviceHours}</strong>
-        </div>
-      </div>
+      <SuccessWhatsAppContact />
       <button
   className="success-whatsapp"
   onClick={() => {
