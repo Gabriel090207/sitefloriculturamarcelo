@@ -109,6 +109,8 @@ class NotificationProcessor:
         order = snapshot.to_dict() if snapshot.exists else {}
         if order.get("order_origin") != "totem" or order.get("payment_status") != "paid":
             return "blocked", "paid_totem_order_required", None, None
+        if order.get("notification_delivery_mode") != QUEUE_DELIVERY_MODE:
+            return "blocked", "order_not_in_notification_queue", None, None
 
         if (channel, message_type) == ("email", "admin_order"):
             authorized, formatter = self.admin_email, format_totem_order_email

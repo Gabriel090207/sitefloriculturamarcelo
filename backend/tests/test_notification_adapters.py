@@ -14,6 +14,7 @@ class NotificationAdaptersTest(unittest.TestCase):
         self.db = MemoryFirestore()
         self.order = {
             "payment_id": "fixture", "order_origin": "totem", "payment_status": "paid",
+            "notification_delivery_mode": QUEUE_DELIVERY_MODE,
             "payment_method": "pix", "customer_name": "Ana Exemplo", "customer_phone": "(92) 99999-0000",
             "hall": "Sala 1 - Planalto", "tribute": "<Saudade>",
             "items": [{"title": "Buquê", "quantity": 2, "unit_price": 12.5}], "total": 25,

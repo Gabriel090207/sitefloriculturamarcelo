@@ -82,6 +82,7 @@ class NotificationProcessorTest(unittest.TestCase):
         self.now = datetime(2026, 1, 1, tzinfo=timezone.utc)
         self.order = {
             "order_origin": "totem", "payment_status": "paid", "payment_id": "example",
+            "notification_delivery_mode": processor.QUEUE_DELIVERY_MODE,
             "customer_phone": "(92) 99999-0000", "total": 200, "status": "Pronto",
         }
         self.db.data["orders", "example"] = self.order.copy()
@@ -136,6 +137,29 @@ class NotificationProcessorTest(unittest.TestCase):
         self.assertIsNone(executor.process("legacy"))
         self.assertIsNone(executor.process("blocked"))
         self.email.assert_not_called()
+
+    def test_all_channels_block_orders_outside_queue_mode(self):
+        order = self.db.data["orders", "example"]
+        cases = [
+            ("email", "admin_order", "pedidos@example.test"),
+            ("whatsapp", "admin_order", "5592984388231"),
+            ("whatsapp", "customer_confirmation", "5592999990000"),
+        ]
+        for mode in ("legacy", None, "other_mode"):
+            if mode is None:
+                order.pop("notification_delivery_mode")
+            else:
+                order["notification_delivery_mode"] = mode
+            for channel, message_type, recipient in cases:
+                with self.subTest(mode=mode, channel=channel, message_type=message_type):
+                    row = self.task(channel=channel, message_type=message_type, recipient=recipient)
+                    self.assertEqual(self.executor().process("email"), "blocked")
+                    self.assertEqual(row["last_error_code"], "order_not_in_notification_queue")
+                    self.assertEqual(row["attempt_count"], 1)
+                    self.assertIsNone(row["next_attempt_at"])
+                    self.assertIsNone(self.executor().process("email"))
+        self.email.assert_not_called()
+        self.whatsapp.assert_not_called()
 
     def test_concurrent_reservation_and_no_send_inside_transaction(self):
         self.task()
