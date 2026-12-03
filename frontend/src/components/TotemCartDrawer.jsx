@@ -621,13 +621,7 @@ useEffect(() => {
 
 
 useEffect(() => {
-  api.get('/health')
-    .then((res) => {
-      console.log('Backend conectado:', res.data)
-    })
-    .catch((err) => {
-      console.error('Erro ao conectar backend:', err)
-    })
+  api.get('/health').catch(() => {})
 }, [])
 
 useEffect(() => {
@@ -831,8 +825,6 @@ const gerarPix = async () => {
 }
     
 
-    console.log('Payload checkout:', payload)
-
     const response = await api.post('/checkout-totem', payload)
 
     pixOrderSnapshotRef.current = {
@@ -846,10 +838,8 @@ const gerarPix = async () => {
     setPixConfirmationTimedOut(false)
     setPixPaymentStatus(null)
     setPixData(response.data.payment)
- } catch (err) {
-  console.error('Erro completo:', err)
-  console.error('Resposta do backend:', err?.response?.data)
-  alert('Erro ao gerar Pix (veja o console)')
+ } catch {
+  alert('Não foi possível gerar o Pix. Confira os dados do pedido e tente novamente.')
 }
  finally {
     setPixLoading(false)
@@ -1450,8 +1440,7 @@ const gerarPix = async () => {
   setCardBrand('')
   setInstallments([])
 }
-    } catch (err) {
-  console.error(err)
+    } catch {
   setCardBrand('')
   setInstallments([])
 }
@@ -1631,16 +1620,6 @@ const gerarPix = async () => {
         return
       }
 
-      console.log('[CARD_DIAGNOSTIC] Validade sanitizada', {
-        expiry_raw_length: cardDataSnapshot.expiry.length,
-        expiry_has_slash: cardDataSnapshot.expiry.includes('/'),
-        expiration_month_length: month.length,
-        expiration_year_input_length: expirationYearInput.length,
-        normalized_expiration_year_length: normalizedExpirationYear.length,
-        normalized_expiration_year_is_future:
-          expirationYear > currentYear
-      })
-
       // 2️⃣ criar token do cartão (CAMPOS CORRETOS)
       const tokenResponse = await mp.createCardToken({
         cardNumber: cardDataSnapshot.number.replace(/\s/g, ''),
@@ -1652,9 +1631,6 @@ const gerarPix = async () => {
 
       // 3️⃣ validar token
       if (tokenResponse.error) {
-        console.error('[CARD_DIAGNOSTIC] Falha ao criar token', {
-          token_created: false
-        })
         cardProcessingRef.current = false
         setCardProcessing(false)
         setShowCardFormModal(cardPaymentModeRef.current)
@@ -1669,24 +1645,6 @@ const gerarPix = async () => {
 })
 
 const paymentMethod = paymentMethods.results[0]
-
-      console.log('[CARD_DIAGNOSTIC] Payload sanitizado', {
-        mode: showCardFormModal,
-        payment_methods_count: paymentMethods.results.length,
-        payment_methods: paymentMethods.results.map((method) => ({
-          id: method.id,
-          payment_type_id: method.payment_type_id,
-          status: method.status,
-          processing_mode: method.processing_mode,
-          additional_info_needed: method.additional_info_needed,
-          issuer_id: method.issuer?.id ?? 'ausente'
-        })),
-        payment_method_id: paymentMethod.id,
-        issuer_id: paymentMethod.issuer?.id ?? 'ausente',
-        installments: Number(cardData.installments),
-        total: finalTotal,
-        token_created: Boolean(token)
-      })
 
       // 4️⃣ enviar token pro backend
       const response = await api.post('/pay/totem/card', {
@@ -1717,7 +1675,6 @@ const paymentMethod = paymentMethods.results[0]
       const payment = response.data.response
       const paymentId = payment?.id
       const paymentStatus = payment?.status
-      const paymentStatusDetail = payment?.status_detail
 
       if (typeof paymentStatus === 'string') {
         setCardPaymentStatus(paymentStatus)
@@ -1729,11 +1686,9 @@ const paymentMethod = paymentMethods.results[0]
         setCardPaymentStatus(null)
         setShowCardFormModal(cardPaymentModeRef.current)
         alert(
-          paymentStatusDetail
-            ? `Pagamento recusado: ${paymentStatusDetail}`
-            : paymentStatus === 'cancelled'
-              ? 'Pagamento cancelado'
-              : 'Pagamento recusado pelo emissor'
+          paymentStatus === 'cancelled'
+            ? 'Pagamento cancelado'
+            : 'Pagamento recusado pelo emissor'
         )
         return
       }
@@ -1743,11 +1698,7 @@ const paymentMethod = paymentMethods.results[0]
         setCardProcessing(false)
         setCardPaymentStatus(null)
         setShowCardFormModal(cardPaymentModeRef.current)
-        alert(
-          paymentStatusDetail
-            ? `Pagamento recusado: ${paymentStatusDetail}`
-            : payment?.message || 'Erro ao processar pagamento'
-        )
+        alert('Não foi possível processar o pagamento. Confira os dados do cartão.')
         return
       }
 
@@ -1761,17 +1712,12 @@ const paymentMethod = paymentMethods.results[0]
 
       setCardPaymentId(String(paymentId))
     } catch (err) {
-  console.error('[CARD_DIAGNOSTIC] Falha na requisição', {
-    http_status: err.response?.status
-  })
-
   cardProcessingRef.current = false
   setCardProcessing(false)
   setCardPaymentStatus(null)
   setShowCardFormModal(cardPaymentModeRef.current)
-  const detail = err.response?.data?.detail
-  alert(err.response?.status === 422 && typeof detail === 'string'
-    ? detail
+  alert(err?.response?.status === 422
+    ? 'Confira os dados e os valores do pedido antes de continuar.'
     : 'Erro ao processar pagamento')
 }
   }}

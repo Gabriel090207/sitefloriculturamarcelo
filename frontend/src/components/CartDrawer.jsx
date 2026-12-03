@@ -439,13 +439,7 @@ useEffect(() => {
 
 
 useEffect(() => {
-  api.get('/health')
-    .then((res) => {
-      console.log('Backend conectado:', res.data)
-    })
-    .catch((err) => {
-      console.error('Erro ao conectar backend:', err)
-    })
+  api.get('/health').catch(() => {})
 }, [])
 
 
@@ -476,8 +470,7 @@ setCustomerData(prev => ({
   neighborhood: prev.neighborhood || data.bairro || ''
 }))
 
-      } catch (err) {
-        console.error('Erro ao buscar CEP:', err)
+      } catch {
         setCepLocation(null)
       } finally {
         setIsFetchingCEP(false)
@@ -512,11 +505,8 @@ useEffect(() => {
 
       const fee = calculateDeliveryFeeByZone(cepData.bairro)
       setDeliveryFee(fee)
-
-      console.log('Bairro:', cepData.bairro)
-      console.log('Frete por zona: R$', fee)
-    } catch (err) {
-      console.error('Erro ao calcular frete por zona:', err)
+    } catch {
+      // Mantém o frete atual se a consulta do CEP falhar.
     }
   }
 
@@ -582,9 +572,7 @@ window.location.href = whatsappUrl
 
 // registra a venda em segundo plano
 registerSale(cartItems)
-  .catch((err) => {
-    console.error('Erro ao registrar venda:', err)
-  })
+  .catch(() => {})
   .finally(() => {
     clearCart()
     resetCustomerForm()
@@ -672,15 +660,11 @@ const gerarPix = async () => {
     }
     
 
-    console.log('Payload checkout:', payload)
-
     const response = await api.post('/checkout', payload)
 
     setPixData(response.data.payment)
- } catch (err) {
-  console.error('Erro completo:', err)
-  console.error('Resposta do backend:', err?.response?.data)
-  alert('Erro ao gerar Pix (veja o console)')
+ } catch {
+  alert('Não foi possível gerar o Pix. Confira os dados do pedido e tente novamente.')
 }
  finally {
     setPixLoading(false)
@@ -1425,7 +1409,6 @@ const gerarPix = async () => {
 
       // 3️⃣ validar token
       if (tokenResponse.error) {
-        console.error(tokenResponse.error)
         alert('Dados do cartão inválidos')
         return
       }
@@ -1452,14 +1435,9 @@ const gerarPix = async () => {
         clearCart()
       }
       else {
-        alert(
-          payment?.status_detail
-            ? `Pagamento recusado: ${payment.status_detail}`
-            : 'Pagamento recusado pelo emissor'
-        )
+        alert('Pagamento recusado pelo emissor')
       }
-    } catch (err) {
-      console.error(err)
+    } catch {
       alert('Erro ao processar pagamento')
     }
   }}
